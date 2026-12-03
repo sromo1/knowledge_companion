@@ -39,10 +39,17 @@ print(f'n_squares: {n_squares}')
 
 
 # Efficient solution
-locations = set()
-for i, row in enumerate(input_seq):
-    for j, col in enumerate(row):
-        if col == '#':
-            locations.add((i, j))
+from collections import defaultdict
+from itertools import combinations
 
-print(locations)
+locations = set()
+cols_by_row = defaultdict(list)
+for r, row in enumerate(input_seq):
+    for c, col in enumerate(row):
+        if col == '#':
+            locations.add((r, c))
+            cols_by_row[r].append(c) 
+
+n_squares = 0
+for r, cols in cols_by_row.items():
+    print(r, cols)
