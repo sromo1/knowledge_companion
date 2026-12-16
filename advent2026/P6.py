@@ -2,15 +2,30 @@
 with open('P6_input.txt', 'r') as f:
     input_seq = f.read()
 
-input_seq = """
-7-8
-6-9,8
-1-4,6
-5-7,6,2
-9-2,4
-3-1
-8-3
-"""
+target_node = 2026 
+locations = {
+    1: (47, 30),
+    2: (29,59),
+    3: (56,35),
+}
+
+
+## Test Case:
+#input_seq ="""
+#7-8
+#6-9,8
+#1-4,6
+#5-7,6,2
+#9-2,4
+#3-1
+#8-3
+#"""
+#target_node = 7 # at (12, 22)
+#locations = {
+#    1: (11, 20),
+#    2: (10, 22),
+#    3: (12, 20),
+#}
 
 input_seq = input_seq.strip().split('\n')
 
@@ -52,40 +67,6 @@ print('center:', queue.pop())
 print()
 
 
-target_node = 7 # (12, 22) for first example of locations using real data, (3,3) for second using test input_seq
-
-locations = {
-    1: (11, 20),
-    2: (10, 22),
-    3: (12, 20),
-}
-
-# Test
-"""
-4 - 9 - 2
-|   |   |
-1 - 6 - 5
-|   |   |
-3 - 8 - 7
-"""
-unfolded = {
-    4 : [1, 9],
-    9 : [2, 4, 6],
-    2 : [5, 9],
-    1 : [4, 6, 3],
-    6 : [1, 9, 5, 8],
-    5 : [2, 6, 7],
-    3 : [1, 8],
-    8 : [3, 6, 7],
-    7 : [5, 8],
-}
-locations = {
-    4: (0, 0),
-    8: (2,1),
-    5: (1,2),
-}
-
-
 def find_shortest_distance(start_node, target_node, unfolded):
     visited = {start_node}
     queue = deque([(start_node, 0)])
@@ -113,11 +94,41 @@ print('node_ids: ', [k for k in locations.keys()])
 print('anchors: ', anchors)
 print('distances: ', distances)
 
-def solve_target_coordinate(distances, anchors):
-    d1, d2, d3 = distances
-    (x1, y1), (x2, y2), (x3, y3) = anchors
+# Traverse frontier for d1 steps
+def solve_coordinate(anchors, distances):
 
+    visited = {anchors[0]}
+    distance = 0
+    queue = deque([(anchors[0], distance)])
 
+    # Edge case: target point is the first point
+    if distances[0] == distance:
+        return anchors[0]
 
-print(solve_target_coordinate(distances, anchors))
+    while queue:
+        current, distance = queue.popleft()
 
+        neighbors = [
+            (current[0] -1 , current[1] + 0),
+            (current[0] +1 , current[1] + 0),
+            (current[0] +0 , current[1] + 1),
+            (current[0] +0 , current[1] - 1),
+            ]
+        distance += 1
+
+        for nxt in neighbors:
+            if nxt not in visited and distance <= distances[0]:
+                queue.append((nxt, distance))
+                visited.add(nxt)
+
+                if distance == distances[0]:
+                    x = nxt[0]
+                    y = nxt[1]
+    
+                    check_d2 = abs(x-anchors[1][0]) + abs(y-anchors[1][1]) == distances[1]
+                    check_d3 = abs(x-anchors[2][0]) + abs(y-anchors[2][1]) == distances[2]
+    
+                    if check_d2 and check_d3:
+                        return (x, y)
+
+print(f'location of target_node {target_node}: {solve_coordinate(anchors, distances)}')
