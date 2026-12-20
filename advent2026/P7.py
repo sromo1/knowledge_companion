@@ -57,9 +57,26 @@ def solve_point(point, visiting=None):
                 continue
 
             # Case A: "Is between" - Point is an Edge
-
+            if "is between" in instruction:
+                point1, point2 = instruction.replace("is between ", "").split(" and ")
+                if point in (point1, point2):
+                    other_point = point2 if point1==point else point1
+                    coords_other = solve_point(other_point, visiting)
+                    coords_middle = solve_point(middle, visiting)
+                    if coords_other is not None and coords_middle is not None:
+                        point_location =  [(2*coords_middle[0] - coords_other[0]), 2*coords_middle[1] - coords_other[1]]
+                        locations[point] = point_location
+                        return point_location
 
             # Case B: "From" - point is the reference
+            elif " from " in instruction:
+                if point == instruction.split(" from ")[-1]:
+                    dx, dy = [int(delta) for delta in instruction[3:instruction.find(" from ")].strip().split(",")]
+                    ref_coords = solve_point(middle, visiting)
+                    if ref_coords is not None:
+                        point_location = [ref_coords[0]-dx, ref_coords[1]-dy]
+                        locations[point] = point_location
+                        return point_location  
     finally:
         visiting.remove(point)
 
@@ -70,20 +87,5 @@ print("SHOVEL at:", shovel_location)
 assert shovel_location == [10364,15127], "Solution can no longer find SHOVEL, something broke"
 print("X at: ", solve_point("X"))
 
-
-
-    
-"""
-    else:
-        print(f"No instructions for point: {point}, trying neighbors")
-        for point1, instruction in instructions.items():
-            if point in instruction:
-                print(instruction)
-                point2_candidates = {instruction[instruction.rfind(" ")+1:].strip(), instruction[len("is between "):instruction.find(" and ")].strip()}
-                point2_candidates.remove(point)
-                point2 = point2_candidates.pop()
-                coord1 = solve_point(point1)
-                coord2 = solve_point(point2)
-                return [2*coord1[0]-coord2[0], 2*coord1[1]-coord2[1]]
-        return None 
-"""
+print('HSGQ:', solve_point("HSGQ"))
+print('SCPTNS:', solve_point("SCPTNS"))
