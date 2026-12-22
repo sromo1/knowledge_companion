@@ -3,89 +3,115 @@ with open('P7_input.txt', 'r') as f:
 
 input_seq = input_seq.strip().split('\n')
 
-instructions, locations = {}, {}
+instructions = {}
 for raw_instruction in input_seq:
     first_space = raw_instruction.find(" ")
     subject = raw_instruction[:first_space].strip()
     predicate = raw_instruction[first_space:].strip()
     instructions[subject] = predicate
 
-    if "is at" in predicate:
-        location = predicate[predicate.find("is at")+6:].split(',')
-        locations[subject] = [int(loc) for loc in location]
+if len(input_seq) != len([k for k in instructions.keys()]):
+    print("Instructions not unique, keys are repeated.")
 
+# --------------------------------
+# Method 2 - Gaussian Elimination
+# --------------------------------
 
-assert len(instructions) == len(set([k for k in instructions.keys()])), "Instructions not unique, keys are repeated."
+# Step 1: Get all points related to 'X'
+def extract_points(instruction):
+    first_space = instruction.find(" ")
+    point0 = instruction[:first_space].strip()
+    rest_instruction = instruction[first_space:].strip()
+    if "is between" in rest_instruction:
+        point1, point2 = rest_instruction.replace("is between ", "").split(" and ")
+        return [point0, point1, point2]
 
-def solve_point(point, visiting=None):
-    if visiting is None:
-        visiting = set()
+    elif "from" in rest_instruction:
+        point1 = rest_instruction.split("from ")[-1]
+        return [point0, point1]
+    else:
+        return [point0]
 
-    if point in locations:
-        return locations[point]
-    
-    if point in visiting:
-        return None
-    
-    visiting.add(point)
-    try:
-        # Case 2: Point instructions give explicit "between" or "from"
-        if point in instructions:
-            instruction = instructions[point]            
+from collections import defaultdict, deque
+instruction_numbers_by_point = defaultdict(list)
+instruction_numbers = dict()
+for i, raw_instruction in enumerate(input_seq):
+    all_points = extract_points(raw_instruction)
+    if len(all_points) >= 1:
+        for point in all_points:
+            instruction_numbers_by_point[point].append(i)
+    instruction_numbers[i] = raw_instruction
 
-            if "is between" in instruction:
-                point1, point2 = instruction.replace("is between ", "").split(" and ")
-                coords1 = solve_point(point1, visiting)
-                coords2 = solve_point(point2, visiting)
-                if coords1 is not None and coords2 is not None:
-                    point_location =  [(coords1[0] + coords2[0])//2, (coords1[1] + coords2[1])//2]
-                    locations[point] = point_location
-                    return point_location
+target_point = 'X'
+queue = deque([target_point])
+required_points = set()
+required_instructions = set()
+while queue:
+    curr = queue.popleft()
+    nums = instruction_numbers_by_point[curr]
+    for n in nums:
+        raw_instruction = instruction_numbers[n]
+        required_instructions.add(raw_instruction)
+        next_points = extract_points(raw_instruction)
+        not_seen = set(next_points) - required_points
+        if not_seen:
+            required_points.update(not_seen)
+            queue.extend([point for point in not_seen])
 
-            else:
-                dx, dy = [int(delta) for delta in instruction[3:instruction.find(" from ")].strip().split(",")]
-                reference = instruction.split()[-1]
-                ref_coords = solve_point(reference, visiting)
-                if ref_coords is not None:
-                    point_location = [ref_coords[0]+dx, ref_coords[1]+dy]
-                    locations[point] = point_location
-                    return point_location
+print(len(required_points), "points required to solve ", target_point)
 
-        # Case 3: Point instructions implicit (on right hand side)
-        for middle, instruction in instructions.items():
-            if middle in visiting:
-                continue
+number2point = dict()
+point2number = dict()
+for i, point in enumerate(required_points):
+    number2point[i] = point
+    point2number[point] = i
 
-            # Case A: "Is between" - Point is an Edge
-            if "is between" in instruction:
-                point1, point2 = instruction.replace("is between ", "").split(" and ")
-                if point in (point1, point2):
-                    other_point = point2 if point1==point else point1
-                    coords_other = solve_point(other_point, visiting)
-                    coords_middle = solve_point(middle, visiting)
-                    if coords_other is not None and coords_middle is not None:
-                        point_location =  [(2*coords_middle[0] - coords_other[0]), 2*coords_middle[1] - coords_other[1]]
-                        locations[point] = point_location
-                        return point_location
+X_mat = []
+X_b = []
+Y_mat = []
+Y_b = []
+for instruction in required_instructions:
+    X_row = [0]*(len(required_points))
+    Y_row = X_row.copy()
+    all_points = extract_points(instruction)
 
-            # Case B: "From" - point is the reference
-            elif " from " in instruction:
-                if point == instruction.split(" from ")[-1]:
-                    dx, dy = [int(delta) for delta in instruction[3:instruction.find(" from ")].strip().split(",")]
-                    ref_coords = solve_point(middle, visiting)
-                    if ref_coords is not None:
-                        point_location = [ref_coords[0]-dx, ref_coords[1]-dy]
-                        locations[point] = point_location
-                        return point_location  
-    finally:
-        visiting.remove(point)
+    # Case 1: POINT is at X,Y
+    if len(all_points) == 1:
+        X_row[point2number[all_points[0]]] = 1
+        Y_row[point2number[all_points[0]]] = 1
+        X_val, Y_val = instruction.split(' ')[-1].split(',')
+        X_b.append(float(X_val))
+        Y_b.append(float(Y_val))
 
+    # Case 2: POINT is dx,dy from A
+    elif len(all_points) == 2:
+        X_row[point2number[all_points[0]]] = 1
+        Y_row[point2number[all_points[0]]] = 1
+        X_row[point2number[all_points[1]]] = -1
+        Y_row[point2number[all_points[1]]] = -1
+        X_val, Y_val = instruction.split(' ')[2].split(',')
+        X_b.append(float(X_val))
+        Y_b.append(float(Y_val))    
 
-shovel_location = solve_point("SHOVEL")
-# SHOVEL at 10364,15127
-print("SHOVEL at:", shovel_location)
-assert shovel_location == [10364,15127], "Solution can no longer find SHOVEL, something broke"
-print("X at: ", solve_point("X"))
+    elif len(all_points) == 3:
+        X_row[point2number[all_points[0]]] = 1
+        Y_row[point2number[all_points[0]]] = 1        
+        X_row[point2number[all_points[1]]] = -1/2
+        Y_row[point2number[all_points[1]]] = -1/2
+        X_row[point2number[all_points[2]]] = -1/2
+        Y_row[point2number[all_points[2]]] = -1/2
+        X_b.append(0.0)
+        Y_b.append(0.0) 
 
-print('HSGQ:', solve_point("HSGQ"))
-print('SCPTNS:', solve_point("SCPTNS"))
+    else:
+        raise ValueError(f'Instruction has more than 3 points: {instruction}')
+
+    X_mat.append(X_row)
+    Y_mat.append(Y_row)
+
+import numpy as np
+X_positions, _, _, _ = np.linalg.lstsq(np.array(X_mat), np.array(X_b), rcond=None)
+Y_positions, _, _, _ = np.linalg.lstsq(np.array(Y_mat), np.array(Y_b), rcond=None)
+
+target_idx = point2number[target_point]
+print(f"{target_point} at: [{round(X_positions[target_idx])},{round(Y_positions[target_idx])}]")
